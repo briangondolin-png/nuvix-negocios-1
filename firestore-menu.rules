@@ -1,0 +1,302 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSignedInVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 3 && slug.size() <= 50 && slug.matches('^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$');
+    }
+
+    function isValidDayKey(dayKey) {
+      return dayKey is string && dayKey.size() == 10 && dayKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isSuperAdmin() {
+      return isSignedInVerified() && (
+        request.auth.token.email.lower() == 'brianguzman1209@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidCategory(cat) {
+      return cat in ['taqueria', 'foodtruck', 'cocina', 'cafeteria', 'mariscos', 'antojitos'];
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'businessId', 'slug', 'plan', 'planExpiresAt', 'status', 'privacyAcceptedAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'businessId', 'slug', 'plan', 'planExpiresAt', 'status', 'privacyAcceptedAt', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.businessId is string && data.businessId.size() <= 128
+        && data.slug is string && data.slug.size() <= 64
+        && data.plan in ['prueba', 'basico', 'pro']
+        && data.planExpiresAt is string && data.planExpiresAt.size() <= 40
+        && data.status in ['active', 'suspended']
+        && data.privacyAcceptedAt is string && data.privacyAcceptedAt.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSchedule(sched) {
+      return sched is map
+        && sched.keys().hasAll(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
+        && sched.keys().hasOnly(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
+        && sched.mon is map && sched.tue is map && sched.wed is map
+        && sched.thu is map && sched.fri is map && sched.sat is map && sched.sun is map;
+    }
+
+    function isValidBusinessMenu(data) {
+      return data.keys().hasAll(['ownerId', 'slug', 'businessName', 'tagline', 'category', 'primaryColor', 'logoUrl', 'whatsapp', 'address', 'mapsUrl', 'timezone', 'published', 'isDemo', 'status', 'schedule', 'categories', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'slug', 'businessName', 'tagline', 'category', 'primaryColor', 'logoUrl', 'whatsapp', 'address', 'mapsUrl', 'timezone', 'published', 'isDemo', 'status', 'schedule', 'categories', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isValidSlug(data.slug)
+        && data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 80
+        && data.tagline is string && data.tagline.size() <= 120
+        && isValidCategory(data.category)
+        && data.primaryColor is string && data.primaryColor.size() == 7 && data.primaryColor.matches('^#[0-9A-Fa-f]{6}$')
+        && data.logoUrl is string && data.logoUrl.size() <= 500
+        && data.whatsapp is string && data.whatsapp.size() <= 15 && data.whatsapp.matches('^[0-9]{0,15}$')
+        && data.address is string && data.address.size() <= 220
+        && data.mapsUrl is string && data.mapsUrl.size() <= 500
+        && data.timezone is string && data.timezone.size() >= 3 && data.timezone.size() <= 64
+        && data.published is bool
+        && data.isDemo is bool
+        && data.status in ['active', 'suspended']
+        && isValidSchedule(data.schedule)
+        && data.categories is list && data.categories.size() <= 15
+        && (data.categories.size() == 0 || data.categories[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMenuItem(data) {
+      return data.keys().hasAll(['ownerId', 'categoryId', 'name', 'description', 'price', 'imageUrl', 'available', 'sortOrder', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'categoryId', 'name', 'description', 'price', 'imageUrl', 'available', 'sortOrder', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && isValidId(data.categoryId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.description is string && data.description.size() <= 240
+        && data.price is number && data.price >= 0 && data.price <= 100000
+        && data.imageUrl is string && data.imageUrl.size() <= 500
+        && data.available is bool
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 1000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicMenu(data) {
+      return data.keys().hasAll(['slug', 'businessId', 'businessName', 'tagline', 'category', 'primaryColor', 'logoUrl', 'whatsapp', 'address', 'mapsUrl', 'timezone', 'published', 'isDemo', 'status', 'schedule', 'categories', 'items', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'businessId', 'businessName', 'tagline', 'category', 'primaryColor', 'logoUrl', 'whatsapp', 'address', 'mapsUrl', 'timezone', 'published', 'isDemo', 'status', 'schedule', 'categories', 'items', 'updatedAt'])
+        && isValidSlug(data.slug)
+        && isValidId(data.businessId)
+        && data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 80
+        && data.tagline is string && data.tagline.size() <= 120
+        && isValidCategory(data.category)
+        && data.primaryColor is string && data.primaryColor.size() == 7 && data.primaryColor.matches('^#[0-9A-Fa-f]{6}$')
+        && data.logoUrl is string && data.logoUrl.size() <= 500
+        && data.whatsapp is string && data.whatsapp.size() <= 15 && data.whatsapp.matches('^[0-9]{0,15}$')
+        && data.address is string && data.address.size() <= 220
+        && data.mapsUrl is string && data.mapsUrl.size() <= 500
+        && data.timezone is string && data.timezone.size() >= 3 && data.timezone.size() <= 64
+        && data.published is bool
+        && data.isDemo is bool
+        && data.status in ['active', 'suspended']
+        && isValidSchedule(data.schedule)
+        && data.categories is list && data.categories.size() <= 15
+        && (data.categories.size() == 0 || data.categories[0] is map)
+        && data.items is list && data.items.size() <= 80
+        && (data.items.size() == 0 || data.items[0] is map)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMenuView(data) {
+      return data.keys().hasAll(['slug', 'dayKey', 'count', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'dayKey', 'count', 'updatedAt'])
+        && isValidSlug(data.slug)
+        && isValidDayKey(data.dayKey)
+        && data.count is int && data.count >= 1 && data.count <= 10000000
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Connectivity Test ---
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // --- Admin Markers (read-only) ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isSuperAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Private User Accounts (PII + plan state) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isSignedInVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().uid == userId
+        && incoming().plan == 'prueba'
+        && incoming().planExpiresAt == ''
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedInVerified()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isSuperAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'planExpiresAt', 'status', 'displayName', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'businessId', 'slug', 'privacyAcceptedAt', 'updatedAt']))
+        );
+      allow delete: if isSignedInVerified() && isValidId(userId) && (isOwner(userId) || isSuperAdmin());
+    }
+
+    // --- Owner Editable Menu ---
+    match /menus/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isSignedInVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidBusinessMenu(incoming())
+        && incoming().ownerId == userId
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedInVerified()
+        && isValidId(userId)
+        && isValidBusinessMenu(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isSuperAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'published', 'updatedAt'])) ||
+          (isOwner(userId)
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'businessName', 'tagline', 'category', 'primaryColor', 'logoUrl', 'whatsapp', 'address', 'mapsUrl', 'timezone', 'published', 'isDemo', 'schedule', 'categories', 'updatedAt']))
+        );
+      allow delete: if isSignedInVerified() && isValidId(userId) && (isOwner(userId) || isSuperAdmin());
+
+      // --- Menu Items Subcollection ---
+      match /items/{itemId} {
+        allow get: if isValidId(userId) && isValidId(itemId) && (isOwner(userId) || isSuperAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isSuperAdmin());
+        allow create: if isSignedInVerified()
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidMenuItem(incoming())
+          && incoming().ownerId == userId
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/menus/$(userId));
+        allow update: if isSignedInVerified()
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidMenuItem(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'name', 'description', 'price', 'imageUrl', 'available', 'sortOrder', 'updatedAt']);
+        allow delete: if isSignedInVerified() && isValidId(userId) && isValidId(itemId) && (isOwner(userId) || isSuperAdmin());
+      }
+    }
+
+    // --- Public Menu Projection (get by exact slug ONLY; no list) ---
+    match /publicMenus/{slug} {
+      allow get: if isValidSlug(slug);
+      allow list: if false;
+      allow create: if isSignedInVerified()
+        && isValidSlug(slug)
+        && isValidPublicMenu(incoming())
+        && incoming().slug == slug
+        && incoming().businessId == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+      allow update: if isSignedInVerified()
+        && isValidSlug(slug)
+        && isValidPublicMenu(incoming())
+        && incoming().slug == existing().slug
+        && incoming().businessId == existing().businessId
+        && incoming().updatedAt == request.time
+        && (
+          (isSuperAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'published', 'updatedAt'])) ||
+          (existing().businessId == request.auth.uid
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'tagline', 'category', 'primaryColor', 'logoUrl', 'whatsapp', 'address', 'mapsUrl', 'timezone', 'published', 'isDemo', 'schedule', 'categories', 'items', 'updatedAt']))
+        );
+      allow delete: if isSignedInVerified() && isValidSlug(slug) && (existing().businessId == request.auth.uid || isSuperAdmin());
+    }
+
+    // --- Daily Visit Counter (atomic +1 only on valid published menu) ---
+    match /menuViews/{slug}/days/{dayKey} {
+      allow get, list: if isSignedInVerified()
+        && isValidSlug(slug)
+        && (
+          isSuperAdmin() ||
+          (exists(/databases/$(database)/documents/publicMenus/$(slug)) &&
+            get(/databases/$(database)/documents/publicMenus/$(slug)).data.businessId == request.auth.uid)
+        );
+      allow create: if isValidSlug(slug)
+        && isValidDayKey(dayKey)
+        && isValidMenuView(incoming())
+        && incoming().slug == slug
+        && incoming().dayKey == dayKey
+        && incoming().count == 1
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/publicMenus/$(slug));
+      allow update: if isValidSlug(slug)
+        && isValidDayKey(dayKey)
+        && isValidMenuView(incoming())
+        && incoming().slug == existing().slug
+        && incoming().dayKey == existing().dayKey
+        && incoming().count == existing().count + 1
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['count', 'updatedAt']);
+      allow delete: if isSignedInVerified()
+        && isValidSlug(slug)
+        && isValidDayKey(dayKey)
+        && (
+          isSuperAdmin() ||
+          (exists(/databases/$(database)/documents/publicMenus/$(slug)) &&
+            get(/databases/$(database)/documents/publicMenus/$(slug)).data.businessId == request.auth.uid)
+        );
+    }
+  }
+}

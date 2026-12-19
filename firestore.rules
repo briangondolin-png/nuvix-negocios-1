@@ -1,0 +1,275 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Regla global por defecto: denegar todo explícitamente
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Funciones auxiliares de autenticación, autorización y validación
+    // ------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9._-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string
+        && slug.size() >= 3
+        && slug.size() <= 64
+        && slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 5
+        && email.size() <= 254
+        && email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser()
+        && (
+          request.auth.token.email == 'brianturambar@gmail.com'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isOwner(ownerId) {
+      return isVerifiedUser() && request.auth.uid == ownerId;
+    }
+
+    function businessPath(slug) {
+      return /databases/$(database)/documents/businesses/$(slug);
+    }
+
+    function isPublishedBusiness(slug) {
+      return exists(businessPath(slug))
+        && get(businessPath(slug)).data.published == true;
+    }
+
+    // ------------------------------------------------------------------
+    // Validación de esquemas por entidad
+    // ------------------------------------------------------------------
+    function isValidUserCreate(userId) {
+      return incoming().keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && incoming().uid == userId
+        && isValidEmail(incoming().email)
+        && incoming().email == request.auth.token.email
+        && incoming().displayName is string
+        && incoming().displayName.size() <= 120
+        && incoming().role == 'user'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+    }
+
+    function isValidUserUpdate(userId) {
+      return incoming().keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+        && incoming().uid == existing().uid
+        && incoming().uid == userId
+        && incoming().email == existing().email
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().displayName is string
+        && incoming().displayName.size() <= 120
+        && incoming().updatedAt == request.time;
+    }
+
+    function isValidAdminDoc() {
+      return incoming().keys().hasAll(['email', 'createdAt'])
+        && incoming().keys().hasOnly(['email', 'createdAt'])
+        && isValidEmail(incoming().email)
+        && incoming().createdAt == request.time;
+    }
+
+    function isValidBusinessCreate(slug) {
+      return incoming().keys().hasAll(['slug', 'ownerId', 'published', 'name', 'categoryTag', 'profileJson', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['slug', 'ownerId', 'published', 'name', 'categoryTag', 'profileJson', 'createdAt', 'updatedAt'])
+        && incoming().slug == slug
+        && isValidId(incoming().ownerId)
+        && (incoming().ownerId == request.auth.uid || isAdmin())
+        && incoming().published is bool
+        && incoming().name is string
+        && incoming().name.size() >= 1
+        && incoming().name.size() <= 140
+        && incoming().categoryTag is string
+        && incoming().categoryTag.size() >= 1
+        && incoming().categoryTag.size() <= 80
+        && incoming().profileJson is string
+        && incoming().profileJson.size() >= 2
+        && incoming().profileJson.size() <= 850000
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+    }
+
+    function isValidBusinessUpdate(slug) {
+      return incoming().keys().hasAll(['slug', 'ownerId', 'published', 'name', 'categoryTag', 'profileJson', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['slug', 'ownerId', 'published', 'name', 'categoryTag', 'profileJson', 'createdAt', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['published', 'name', 'categoryTag', 'profileJson', 'updatedAt'])
+        && incoming().slug == existing().slug
+        && incoming().slug == slug
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().published is bool
+        && incoming().name is string
+        && incoming().name.size() >= 1
+        && incoming().name.size() <= 140
+        && incoming().categoryTag is string
+        && incoming().categoryTag.size() >= 1
+        && incoming().categoryTag.size() <= 80
+        && incoming().profileJson is string
+        && incoming().profileJson.size() >= 2
+        && incoming().profileJson.size() <= 850000
+        && incoming().updatedAt == request.time;
+    }
+
+    function isValidStatsCreate(slug) {
+      return incoming().keys().hasAll(['slug', 'ownerId', 'visits', 'googleClicks', 'whatsappClicks', 'wifiClicks', 'menuClicks', 'updatedAt'])
+        && incoming().keys().hasOnly(['slug', 'ownerId', 'visits', 'googleClicks', 'whatsappClicks', 'wifiClicks', 'menuClicks', 'updatedAt'])
+        && incoming().slug == slug
+        && exists(businessPath(slug))
+        && incoming().ownerId == get(businessPath(slug)).data.ownerId
+        && (incoming().ownerId == request.auth.uid || isAdmin())
+        && incoming().visits == 0
+        && incoming().googleClicks == 0
+        && incoming().whatsappClicks == 0
+        && incoming().wifiClicks == 0
+        && incoming().menuClicks == 0
+        && incoming().updatedAt == request.time;
+    }
+
+    function isValidCounterStep(nextVal, prevVal) {
+      return nextVal is int
+        && prevVal is int
+        && nextVal >= prevVal
+        && nextVal <= prevVal + 1;
+    }
+
+    function isValidStatsIncrement(slug) {
+      return incoming().keys().hasAll(['slug', 'ownerId', 'visits', 'googleClicks', 'whatsappClicks', 'wifiClicks', 'menuClicks', 'updatedAt'])
+        && incoming().keys().hasOnly(['slug', 'ownerId', 'visits', 'googleClicks', 'whatsappClicks', 'wifiClicks', 'menuClicks', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visits', 'googleClicks', 'whatsappClicks', 'wifiClicks', 'menuClicks', 'updatedAt'])
+        && incoming().slug == existing().slug
+        && incoming().slug == slug
+        && incoming().ownerId == existing().ownerId
+        && isValidCounterStep(incoming().visits, existing().visits)
+        && isValidCounterStep(incoming().googleClicks, existing().googleClicks)
+        && isValidCounterStep(incoming().whatsappClicks, existing().whatsappClicks)
+        && isValidCounterStep(incoming().wifiClicks, existing().wifiClicks)
+        && isValidCounterStep(incoming().menuClicks, existing().menuClicks)
+        && (
+          (incoming().visits - existing().visits)
+          + (incoming().googleClicks - existing().googleClicks)
+          + (incoming().whatsappClicks - existing().whatsappClicks)
+          + (incoming().wifiClicks - existing().wifiClicks)
+          + (incoming().menuClicks - existing().menuClicks)
+        ) == 1
+        && incoming().updatedAt == request.time;
+    }
+
+    function isValidFeedbackCreate(slug) {
+      return incoming().keys().hasAll(['businessSlug', 'ownerId', 'area', 'message', 'customerName', 'customerPhone', 'status', 'createdAt', 'attendedAt'])
+        && incoming().keys().hasOnly(['businessSlug', 'ownerId', 'area', 'message', 'customerName', 'customerPhone', 'status', 'createdAt', 'attendedAt'])
+        && incoming().businessSlug == slug
+        && incoming().ownerId == get(businessPath(slug)).data.ownerId
+        && incoming().area in ['Atención y servicio', 'Calidad', 'Tiempo de espera', 'Limpieza e instalaciones', 'Precios', 'Otro']
+        && incoming().message is string
+        && incoming().message.size() >= 3
+        && incoming().message.size() <= 1000
+        && incoming().customerName is string
+        && incoming().customerName.size() <= 100
+        && incoming().customerPhone is string
+        && incoming().customerPhone.size() <= 30
+        && incoming().status == 'pendiente'
+        && incoming().createdAt == request.time
+        && incoming().attendedAt == null;
+    }
+
+    function isValidFeedbackAttend(slug) {
+      return incoming().keys().hasAll(['businessSlug', 'ownerId', 'area', 'message', 'customerName', 'customerPhone', 'status', 'createdAt', 'attendedAt'])
+        && incoming().keys().hasOnly(['businessSlug', 'ownerId', 'area', 'message', 'customerName', 'customerPhone', 'status', 'createdAt', 'attendedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'attendedAt'])
+        && incoming().businessSlug == existing().businessSlug
+        && incoming().businessSlug == slug
+        && incoming().ownerId == existing().ownerId
+        && incoming().area == existing().area
+        && incoming().message == existing().message
+        && incoming().customerName == existing().customerName
+        && incoming().customerPhone == existing().customerPhone
+        && incoming().createdAt == existing().createdAt
+        && incoming().status == 'atendido'
+        && incoming().attendedAt == request.time;
+    }
+
+    // ------------------------------------------------------------------
+    // Colecciones
+    // ------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserCreate(userId);
+      allow update: if isValidId(userId) && (isOwner(userId) || isAdmin()) && isValidUserUpdate(userId);
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isAdmin() && isValidAdminDoc();
+      allow update: if isValidId(userId) && isAdmin() && isValidAdminDoc();
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /businesses/{slug} {
+      allow get: if isValidSlug(slug)
+        && (resource == null || existing().published == true || isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidSlug(slug) && isVerifiedUser() && isValidBusinessCreate(slug);
+      allow update: if isValidSlug(slug) && (isOwner(existing().ownerId) || isAdmin()) && isValidBusinessUpdate(slug);
+      allow delete: if isValidSlug(slug) && (isOwner(existing().ownerId) || isAdmin());
+
+      match /feedback/{feedbackId} {
+        allow get: if isValidSlug(slug) && isValidId(feedbackId) && (isOwner(existing().ownerId) || isAdmin());
+        allow list: if isValidSlug(slug) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+        allow create: if isValidSlug(slug) && isValidId(feedbackId) && isPublishedBusiness(slug) && isValidFeedbackCreate(slug);
+        allow update: if isValidSlug(slug) && isValidId(feedbackId) && (isOwner(existing().ownerId) || isAdmin()) && (existing().status == 'pendiente' || isAdmin()) && isValidFeedbackAttend(slug);
+        allow delete: if isValidSlug(slug) && isValidId(feedbackId) && (isOwner(existing().ownerId) || isAdmin());
+      }
+    }
+
+    match /businessStats/{slug} {
+      allow get: if isValidSlug(slug) && isVerifiedUser()
+        && (
+          (resource == null && exists(businessPath(slug)) && (get(businessPath(slug)).data.ownerId == request.auth.uid || isAdmin()))
+          || (resource != null && (isOwner(existing().ownerId) || isAdmin()))
+        );
+      allow list: if isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidSlug(slug) && isVerifiedUser() && isValidStatsCreate(slug);
+      allow update: if isValidSlug(slug) && isPublishedBusiness(slug) && isValidStatsIncrement(slug);
+      allow delete: if isValidSlug(slug) && (isOwner(existing().ownerId) || isAdmin());
+    }
+  }
+}

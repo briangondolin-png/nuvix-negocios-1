@@ -1,0 +1,139 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Cuenta privada del dueño del menú, plan y estado asignados solo por superadmin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "businessId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "slug": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "plan": { "type": "string", "enum": ["prueba", "basico", "pro"] },
+        "planExpiresAt": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "privacyAcceptedAt": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "businessId", "slug", "plan", "planExpiresAt", "status", "privacyAcceptedAt", "createdAt", "updatedAt"]
+    },
+    "BusinessMenu": {
+      "title": "BusinessMenu",
+      "description": "Configuración privada y editable del menú digital del dueño.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "minLength": 3, "maxLength": 50, "pattern": "^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$" },
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "tagline": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["taqueria", "foodtruck", "cocina", "cafeteria", "mariscos", "antojitos"] },
+        "primaryColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "maxLength": 7 },
+        "logoUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "whatsapp": { "type": "string", "minLength": 0, "maxLength": 15, "pattern": "^[0-9]{0,15}$" },
+        "address": { "type": "string", "minLength": 0, "maxLength": 220 },
+        "mapsUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "timezone": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "published": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "schedule": { "type": "object" },
+        "categories": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "slug", "businessName", "tagline", "category", "primaryColor", "logoUrl", "whatsapp", "address", "mapsUrl", "timezone", "published", "isDemo", "status", "schedule", "categories", "createdAt", "updatedAt"]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Platillo o bebida individual dentro de la subcolección del menú.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "price": { "type": "number" },
+        "imageUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "available": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "categoryId", "name", "description", "price", "imageUrl", "available", "sortOrder", "updatedAt"]
+    },
+    "PublicMenu": {
+      "title": "PublicMenu",
+      "description": "Proyección pública leída por el servidor para /mq/{slug}/. Nunca incluye correo ni datos de plan.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 3, "maxLength": 50, "pattern": "^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$" },
+        "businessId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "tagline": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["taqueria", "foodtruck", "cocina", "cafeteria", "mariscos", "antojitos"] },
+        "primaryColor": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "maxLength": 7 },
+        "logoUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "whatsapp": { "type": "string", "minLength": 0, "maxLength": 15, "pattern": "^[0-9]{0,15}$" },
+        "address": { "type": "string", "minLength": 0, "maxLength": 220 },
+        "mapsUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "timezone": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "published": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "schedule": { "type": "object" },
+        "categories": { "type": "array" },
+        "items": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "businessId", "businessName", "tagline", "category", "primaryColor", "logoUrl", "whatsapp", "address", "mapsUrl", "timezone", "published", "isDemo", "status", "schedule", "categories", "items", "updatedAt"]
+    },
+    "MenuViewDay": {
+      "title": "MenuViewDay",
+      "description": "Contador real de visitas por día para un menú publicado.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 3, "maxLength": 50, "pattern": "^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$" },
+        "dayKey": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "count": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "dayKey", "count", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Documento de rol superadmin administrado fuera del cliente.",
+      "type": "object",
+      "properties": {
+        "active": { "type": "boolean" }
+      },
+      "required": ["active"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Cuentas privadas de clientes y su estado/plan de suscripción."
+    },
+    "/menus/{userId}": {
+      "schema": { "$ref": "#/entities/BusinessMenu" },
+      "description": "Configuración editable del menú de cada dueño."
+    },
+    "/menus/{userId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Platillos y bebidas del menú para edición rápida desde celular."
+    },
+    "/publicMenus/{slug}": {
+      "schema": { "$ref": "#/entities/PublicMenu" },
+      "description": "Proyección pública por slug exacto sin permitir listar todos los negocios."
+    },
+    "/menuViews/{slug}/days/{dayKey}": {
+      "schema": { "$ref": "#/entities/MenuViewDay" },
+      "description": "Visitas reales agregadas por día (incremento de +1 únicamente)."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Marcador de superadmin de solo lectura."
+    }
+  }
+}

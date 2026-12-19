@@ -1,0 +1,6 @@
+{
+  "name": "Nuvix Negocio",
+  "description": "Smart Hub de reseñas y Menú QR en un solo lugar: reseñas en Google, Wi-Fi por QR, comentarios privados y menú digital.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

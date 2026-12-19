@@ -1,0 +1,221 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Perfil privado del dueño de negocio autenticado con Firebase Auth.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Identificador único de Firebase Auth."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Correo electrónico verificado del usuario."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nombre visible del propietario."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user"],
+          "description": "Rol base asignado al usuario (no auto-escalable)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación asignada por el servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización."
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Registro de superadministradores con acceso de auditoría y soporte.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Correo electrónico del superadministrador."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de alta del superadministrador."
+        }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "Business": {
+      "title": "Business",
+      "description": "Micrositio digital publicado en /n/{slug} sin exponer PII del propietario.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "description": "Identificador URL fijo y único del negocio (3-64 caracteres)."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietario del negocio."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Indica si el micrositio es accesible públicamente en /n/{slug}."
+        },
+        "name": {
+          "type": "string",
+          "description": "Nombre comercial del negocio."
+        },
+        "categoryTag": {
+          "type": "string",
+          "description": "Categoría o giro del negocio."
+        },
+        "profileJson": {
+          "type": "string",
+          "description": "Configuración serializada de diseño, menú, Wi-Fi, contacto y reseñas."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de publicación inicial."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización del micrositio."
+        }
+      },
+      "required": ["slug", "ownerId", "published", "name", "categoryTag", "profileJson", "createdAt", "updatedAt"]
+    },
+    "BusinessStats": {
+      "title": "BusinessStats",
+      "description": "Contadores compactos de visitas y clics por negocio para optimizar cuota.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "description": "Slug del negocio asociado."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietario autorizado para consultar métricas."
+        },
+        "visits": {
+          "type": "integer",
+          "description": "Total de visitas al micrositio /n/{slug}."
+        },
+        "googleClicks": {
+          "type": "integer",
+          "description": "Clics en el botón Dejar reseña en Google."
+        },
+        "whatsappClicks": {
+          "type": "integer",
+          "description": "Clics hacia WhatsApp del negocio."
+        },
+        "wifiClicks": {
+          "type": "integer",
+          "description": "Interacciones con Wi-Fi (abrir modal o copiar clave)."
+        },
+        "menuClicks": {
+          "type": "integer",
+          "description": "Clics para abrir el menú digital."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Marca temporal del último evento registrado."
+        }
+      },
+      "required": ["slug", "ownerId", "visits", "googleClicks", "whatsappClicks", "wifiClicks", "menuClicks", "updatedAt"]
+    },
+    "PrivateFeedback": {
+      "title": "PrivateFeedback",
+      "description": "Comentario privado enviado por un cliente al gerente del negocio.",
+      "type": "object",
+      "properties": {
+        "businessSlug": {
+          "type": "string",
+          "description": "Slug del negocio receptor."
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "UID del propietario del negocio receptor."
+        },
+        "area": {
+          "type": "string",
+          "enum": ["Atención y servicio", "Calidad", "Tiempo de espera", "Limpieza e instalaciones", "Precios", "Otro"],
+          "description": "Área sobre la que el cliente dejó su comentario."
+        },
+        "message": {
+          "type": "string",
+          "description": "Texto del comentario privado."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Nombre opcional del cliente."
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Teléfono opcional del cliente."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pendiente", "atendido"],
+          "description": "Estado de seguimiento del comentario."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha y hora de envío."
+        },
+        "attendedAt": {
+          "type": ["string", "null"],
+          "format": "date-time",
+          "description": "Fecha en que el propietario marcó el comentario como atendido."
+        }
+      },
+      "required": ["businessSlug", "ownerId", "area", "message", "customerName", "customerPhone", "status", "createdAt", "attendedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/User"
+      },
+      "description": "Perfil privado de cada dueño de negocio autenticado."
+    },
+    "/admins/{userId}": {
+      "schema": {
+        "$ref": "#/entities/Admin"
+      },
+      "description": "Registro de superadministradores."
+    },
+    "/businesses/{slug}": {
+      "schema": {
+        "$ref": "#/entities/Business"
+      },
+      "description": "Micrositio publicado de cada negocio en /n/{slug}."
+    },
+    "/businessStats/{slug}": {
+      "schema": {
+        "$ref": "#/entities/BusinessStats"
+      },
+      "description": "Contadores de visitas y clics separados del documento principal."
+    },
+    "/businesses/{slug}/feedback/{feedbackId}": {
+      "schema": {
+        "$ref": "#/entities/PrivateFeedback"
+      },
+      "description": "Comentarios privados enviados por clientes al gerente."
+    }
+  }
+}
